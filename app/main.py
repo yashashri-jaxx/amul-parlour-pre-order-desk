@@ -52,7 +52,9 @@ from app.security import (
     create_access_token
 )
 from app.deps import get_current_user, require_roles
-from app.mock_ai import analyze_complaint, generate_embedding, calculate_similarity
+from app.mock_ai import generate_embedding, calculate_similarity
+from app.triage import triage_complaint
+import mock_desk_ai
 
 app = FastAPI(
     title="Amul Parlour Pre-Order Desk",
@@ -864,8 +866,11 @@ def create_complaint(
             detail="Parlour not found"
         )
 
-    # STEP 2: Analyze complaint using Mock AI
-    analysis = analyze_complaint(data.text)
+    # STEP 2: Analyze complaint using triage system
+    analysis = triage_complaint(data.text)
+
+    # STEP 2.1: Generate embedding
+    embedding = mock_desk_ai.mock_embed(data.text)
 
     # STEP 3: Create complaint record
     complaint = Complaint(
@@ -878,7 +883,7 @@ def create_complaint(
         sentiment=analysis["sentiment"],
         summary=analysis["summary"],
         needs_review=analysis["needs_review"],
-        embedding=analysis["embedding"]
+        embedding=json.dumps(embedding)
     )
 
     # STEP 4: Save complaint
@@ -889,20 +894,40 @@ def create_complaint(
     return complaint
 
 
+
 # ==========================================
-# GET CUSTOMER COMPLAINTS
+# GET COMPLAINTS
 # ==========================================
 
 @app.get("/complaints", response_model=list[ComplaintResponse])
-def get_customer_complaints(
-    current_user: User = Depends(require_roles("customer")),
+def get_complaints(
+    current_user: User = Depends(require_roles("parlour_manager", "admin")),
     db: Session = Depends(get_db)
 ):
-    complaints = db.query(Complaint).filter(
-        Complaint.customer_id == current_user.id
-    ).order_by(Complaint.id.desc()).all()
+    query = db.query(Complaint)
 
-    return complaints
+    if current_user.role == "parlour_manager":
+        query = query.filter(
+            Complaint.parlour_id == current_user.parlour_id
+        )
+
+    return query.order_by(Complaint.id.desc()).all()
+
+
+# ==========================================
+# COSINE SIMILARITY
+# ==========================================
+
+def cosine_similarity(a, b):
+    dot_product = sum(x * y for x, y in zip(a, b))
+
+    magnitude_a = sum(x * x for x in a) ** 0.5
+    magnitude_b = sum(y * y for y in b) ** 0.5
+
+    if magnitude_a == 0 or magnitude_b == 0:
+        return 0.0
+
+    return dot_product / (magnitude_a * magnitude_b)
 
 
 # ==========================================
@@ -911,25 +936,30 @@ def get_customer_complaints(
 
 @app.get("/complaints/similar")
 def search_similar_complaints(
-    text: str,
-    current_user: User = Depends(require_roles("customer")),
+    q: str = Query(..., min_length=3),
+    k: int = Query(3, ge=1, le=10),
+    current_user: User = Depends(require_roles("parlour_manager", "admin")),
     db: Session = Depends(get_db)
 ):
-    # STEP 1: Generate embedding for new complaint
-    new_embedding = generate_embedding(text)
+    # Generate embedding for the search query
+    new_embedding = mock_desk_ai.mock_embed(q)
 
-    # STEP 2: Get existing complaints
-    complaints = db.query(Complaint).filter(
-        Complaint.customer_id == current_user.id
-    ).all()
+    # Get complaints visible to this user
+    query = db.query(Complaint)
 
-    # STEP 3: Compare complaint embeddings
+    if current_user.role == "parlour_manager":
+        query = query.filter(
+            Complaint.parlour_id == current_user.parlour_id
+        )
+
+    complaints = query.all()
+
     results = []
 
     for complaint in complaints:
         old_embedding = json.loads(complaint.embedding)
 
-        similarity = calculate_similarity(
+        similarity = cosine_similarity(
             new_embedding,
             old_embedding
         )
@@ -938,17 +968,19 @@ def search_similar_complaints(
             "complaint_id": complaint.id,
             "text": complaint.text,
             "category": complaint.category,
-            "similarity": round(similarity, 4)
+            "similarity": similarity
         })
 
-    # STEP 4: Sort by highest similarity
+    # Highest similarity first; lower ID wins ties
     results.sort(
-        key=lambda item: item["similarity"],
-        reverse=True
+        key=lambda item: (-item["similarity"], item["complaint_id"])
     )
 
-    return results[:5]
+    # Round scores for the response
+    for item in results:
+        item["similarity"] = round(item["similarity"], 6)
 
+    return results[:k]
 
 # ==========================================
 # CORS CONFIGURATION

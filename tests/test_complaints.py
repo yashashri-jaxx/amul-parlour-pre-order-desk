@@ -1,4 +1,5 @@
 
+
 from conftest import auth
 
 
@@ -22,30 +23,37 @@ def test_create_complaint(client):
     assert data["priority"] == "P2"
     assert data["customer_id"] == 8
 
-def test_get_customer_complaints(client):
+
+def test_customer_cannot_get_complaints(client):
     headers = auth(client, "customer1@mail.test")
 
-    response = client.get(
-        "/complaints",
-        headers=headers
-    )
+    response = client.get("/complaints", headers=headers)
 
-    assert response.status_code == 200
-    assert isinstance(response.json(), list)
+    assert response.status_code == 403
 
-def test_similar_complaints(client):
+
+def test_customer_cannot_search_similar_complaints(client):
     headers = auth(client, "customer1@mail.test")
 
     response = client.get(
         "/complaints/similar",
-        params={"text": "The bill has an incorrect charge"},
+        params={"q": "The bill has an incorrect charge"},
         headers=headers
     )
 
-    assert response.status_code == 200
-    assert isinstance(response.json(), list)    
+    assert response.status_code == 403
+
 
 def test_complaints_without_token(client):
     response = client.get("/complaints")
 
-    assert response.status_code == 401    
+    assert response.status_code == 401
+
+
+def test_similar_without_token(client):
+    response = client.get(
+        "/complaints/similar",
+        params={"q": "The bill has an incorrect charge"}
+    )
+
+    assert response.status_code == 401
