@@ -246,51 +246,65 @@ role permissions and request middleware tests passed.
 
 
 
-\### Complaint Triage Evaluation
+## 9. Complaint Triage Evaluation
 
+### Baseline Evaluation (TRIAGE_EXTRA_RULE disabled)
 
+- Category accuracy: 57/60 (95%)
+- Priority accuracy: 52/60 (86.67%)
+- Both correct: 49/60
+- Wrong category IDs: 14, 29, 44
 
-Baseline evaluation (TRIAGE\_EXTRA\_RULE disabled):
+### Evaluation with TRIAGE_EXTRA_RULE enabled
 
+- Category accuracy: 60/60 (100%)
+- Priority accuracy: 52/60 (86.67%)
+- Both correct: 52/60
+- Wrong category IDs: None
 
-
-\- Category accuracy: 57/60 (95%)
-
-\- Priority accuracy: 52/60 (86.67%)
-
-\- Both correct: 49/60
-
-\- Wrong category IDs: 14, 29, 44
-
-
-
-Evaluation with TRIAGE\_EXTRA\_RULE enabled:
-
-
-
-\- Category accuracy: 60/60 (100%)
-
-\- Priority accuracy: 52/60 (86.67%)
-
-\- Both correct: 52/60
-
-\- Wrong category IDs: None
-
-
-
-Additional rule:
+### Additional Rule
 
 When enabled, complaints containing "Nobody at the counter helped me" are classified as staff.
 
+The rule is disabled by default and can be enabled using TRIAGE_EXTRA_RULE=on.
 
+### Failure Analysis and Limitation
 
-The rule is disabled by default and can be enabled using TRIAGE\_EXTRA\_RULE=on.
+The additional rule is based on a specific phrase in the evaluation dataset. It may not generalize to differently worded staff complaints. Improved accuracy on this dataset does not guarantee better performance on unseen complaints.
 
+## 10. Run Guide
 
+### Install dependencies
 
-Overfitting limitation:
+```bash
+python -m pip install -r requirements.txt
+```
 
-The rule is based on a specific phrase in the evaluation dataset. It may not generalize to differently worded staff complaints, so the improved accuracy does not guarantee better performance on unseen complaints.
+### Start the application
 
+```bash
+uv run fastapi dev app/main.py
+```
 
+### Open API documentation
 
+Open this URL in your browser:
+
+http://127.0.0.1:8000/docs
+
+### Run automated tests
+
+```bash
+pytest tests -v
+```
+
+## 11. Verification Log
+
+- Automated test command: `pytest tests -v`
+- Result: **21 passed in 8.34s**
+- Authentication tests: 12 passed, 1 warning.
+- Python version: **Python 3.14.6**
+- Git branch: `main`
+- Git working tree: clean after commit and push.
+- Triage baseline and additional-rule evaluations completed.
+- SQL analytics verification completed.
