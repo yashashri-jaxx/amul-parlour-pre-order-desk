@@ -1,0 +1,10 @@
+﻿.env
+venv/
+__pycache__/
+*.db
+uploads/
+notifications.log
+.pytest_cache/
+*.pyc
+test-document.txt
+downloaded-test-document.txt

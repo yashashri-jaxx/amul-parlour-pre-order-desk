@@ -1,0 +1,387 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amul Parlour Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f4f6f9;
+            color: #333;
+        }
+
+        header {
+            background: #174a8b;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: 25px auto;
+            padding: 15px;
+        }
+
+        section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #ddd;
+        }
+
+        input, button {
+            padding: 10px;
+            margin: 5px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        input {
+            width: 100%;
+        }
+
+        button {
+            background: #174a8b;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0d3264;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background: #e8eef7;
+        }
+
+        #status {
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Amul Parlour Dashboard</h1>
+    <p>Manage Products and Stock</p>
+</header>
+
+<main>
+
+    <section>
+        <h2>Admin Login</h2>
+
+        <input id="email" type="email"
+            placeholder="Enter email">
+
+        <input id="password" type="password"
+            placeholder="Enter password">
+
+        <button onclick="login()">Login</button>
+
+        <p id="status"></p>
+    </section>
+
+    <section>
+        <h2>Product Management</h2>
+
+        <button onclick="loadProducts()">
+            Load Products
+        </button>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                </tr>
+            </thead>
+
+            <tbody id="productList"></tbody>
+        </table>
+    </section>
+
+    <section>
+        <h2>Add New Product</h2>
+
+        <input id="productName" placeholder="Product name">
+        <input id="category" placeholder="Category">
+        <input id="price" type="number" placeholder="Price">
+        <input id="stock" type="number" placeholder="Stock">
+
+        <button onclick="addProduct()">Add Product</button>
+    </section>
+
+    <section>
+        <h2>Update Product Stock</h2>
+
+        <input id="updateId" type="number"
+            placeholder="Product ID">
+
+        <input id="newStock" type="number"
+            placeholder="New stock quantity">
+
+        <button onclick="updateStock()">Update Stock</button>
+    </section>
+
+    <section>
+    <h2>Parlour Analytics</h2>
+    <button onclick="loadAnalytics()">View Analytics</button>
+    <pre id="analyticsResult"></pre>
+</section>
+
+<section>
+    <h2>Submit a Complaint</h2>
+
+    <input id="complaintParlour" type="number"
+        placeholder="Parlour ID" value="1">
+
+    <textarea id="complaintText"
+        placeholder="Describe your complaint"></textarea>
+
+    <button onclick="submitComplaint()">
+        Submit Complaint
+    </button>
+
+    <button onclick="loadMyComplaints()">
+    View My Complaints
+</button>
+
+<input id="similarText"
+    placeholder="Enter complaint text to find similar complaints">
+
+<button onclick="searchSimilarComplaints()">
+    Find Similar Complaints
+</button>
+
+    <pre id="complaintResult"></pre>
+</section>
+
+</main>
+
+<script>
+    const API = "http://127.0.0.1:8000";
+    let token = "";
+
+    // Admin login
+    async function login() {
+        const response = await fetch(API + "/auth/login", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                email: document.getElementById("email").value,
+                password: document.getElementById("password").value
+            })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            token = data.access_token;
+            document.getElementById("status").textContent =
+                "Login successful!";
+            loadProducts();
+        } else {
+            document.getElementById("status").textContent =
+                "Login failed: " + JSON.stringify(data.detail);
+        }
+    }
+
+    // Load products
+    async function loadProducts() {
+        const response = await fetch(API + "/products?parlour_id=1", {
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        const products = await response.json();
+
+        if (!response.ok) {
+            alert(JSON.stringify(products));
+            return;
+        }
+
+        const list = document.getElementById("productList");
+        list.innerHTML = "";
+
+        products.forEach(product => {
+            list.innerHTML += `
+                <tr>
+                    <td>${product.id}</td>
+                    <td>${product.name}</td>
+                    <td>${product.category}</td>
+                    <td>₹${product.price_inr}</td>
+                    <td>${product.stock}</td>
+                </tr>
+            `;
+        });
+    }
+
+    // Add product
+    async function addProduct() {
+        const product = {
+            parlour_id: 1,
+            name: document.getElementById("productName").value,
+            category: document.getElementById("category").value,
+            price_inr: Number(document.getElementById("price").value),
+            stock: Number(document.getElementById("stock").value)
+        };
+
+        const response = await fetch(API + "/products", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify(product)
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            alert("Product added successfully!");
+            loadProducts();
+        } else {
+            alert(JSON.stringify(data));
+        }
+    }
+
+    // Update stock
+    async function updateStock() {
+        const id = document.getElementById("updateId").value;
+
+        const response = await fetch(API + "/products/" + id, {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify({
+                stock: Number(document.getElementById("newStock").value)
+            })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            alert("Stock updated successfully!");
+            loadProducts();
+        } else {
+            alert(JSON.stringify(data));
+        }
+    }
+
+    async function loadAnalytics() {
+    const response = await fetch(
+        API + "/admin/analytics/parlours",
+        {
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        }
+    );
+
+    const data = await response.json();
+
+    if (response.ok) {
+        document.getElementById("analyticsResult").textContent =
+            JSON.stringify(data, null, 2);
+    } else {
+        alert(JSON.stringify(data));
+    }
+}
+
+async function submitComplaint() {
+    const parlour_id = Number(
+        document.getElementById("complaintParlour").value
+    );
+
+    const text = document.getElementById("complaintText").value;
+
+    const response = await fetch(API + "/complaints", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+            parlour_id: parlour_id,
+            text: text
+        })
+    });
+
+    const data = await response.json();
+
+    if (response.ok) {
+        document.getElementById("complaintResult").textContent =
+            JSON.stringify(data, null, 2);
+    } else {
+        alert(JSON.stringify(data));
+    }
+}
+
+async function loadMyComplaints() {
+    const response = await fetch(API + "/complaints", {
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    });
+
+    const data = await response.json();
+
+    document.getElementById("complaintResult").textContent =
+        JSON.stringify(data, null, 2);
+}
+
+async function searchSimilarComplaints() {
+    const text = document.getElementById("similarText").value;
+
+    const response = await fetch(
+        API + "/complaints/similar?text=" + encodeURIComponent(text),
+        {
+            headers: {
+                "Authorization": "Bearer " + token
+            }
+        }
+    );
+
+    const data = await response.json();
+
+    document.getElementById("complaintResult").textContent =
+        JSON.stringify(data, null, 2);
+}
+</script>
+
+</body>
+</html>
